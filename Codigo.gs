@@ -45,6 +45,7 @@ function atender_(p) {
   const yo = sesion_(p.sesion);
   if (p.fn === 'leer') return leer_(yo);
   if (p.fn === 'accion') return accion_(p.tipo, p.d || {}, yo);
+  if (p.fn === 'archivados') return archivados_(yo);
   if (p.fn === 'usuarios') return usuarios_(yo);
   if (p.fn === 'salir') { cerrarSesiones_(function (f) { return f[0] === huella_(p.sesion); }); return {}; }
   throw new Error('Petición desconocida.');
@@ -119,6 +120,25 @@ function sesion_(t) {
 function cerrarSesiones_(cual) {
   const h = hoja_('Sesiones'), v = h.getDataRange().getValues();
   for (let i = v.length - 1; i > 0; i--) if (cual(v[i])) { CacheService.getScriptCache().remove(v[i][0]); h.deleteRow(i + 1); }
+}
+
+// Lo archivado no se borra: sigue en su pestaña con otro estado y se puede regresar.
+function archivados_(yo) {
+  if (yo.rol !== 'editor') throw new Error('No tienes permiso.');
+  const junta = function (nombre, col, estado, f) { return filas_(nombre).filter(function (x) { return x[col] === estado; }).reverse().slice(0, 300).map(f); };
+  return {
+    pendientes: junta('Pendientes', 6, 'Archivado', function (f) { return { id: String(f[0]), texto: String(f[2]), quien: String(f[3]), hechoPor: String(f[7]), fecha: fecha_(f[8] || f[5]) }; }),
+    notas: junta('Notas', 5, 'Archivada', function (f) { return { id: String(f[0]), texto: String(f[2]), quien: String(f[3]), fecha: fecha_(f[4]) }; }),
+    eventos: junta('Eventos', 5, 'Archivado', function (f) { return { id: String(f[0]), texto: String(f[3]), dia: dia_(f[1], 'yyyy-MM-dd'), hora: dia_(f[2], 'HH:mm') }; })
+  };
+}
+
+function regresar_(d) {
+  const r = { pendientes: ['Pendientes', 7], notas: ['Notas', 6], eventos: ['Eventos', 6] }[d.de];
+  if (!r) throw new Error('No sé de dónde regresarlo.');
+  const h = hoja_(r[0]), v = h.getDataRange().getValues(), i = v.findIndex(function (f, n) { return n > 0 && String(f[0]) === d.id; });
+  if (i < 1) throw new Error('Ese registro ya no existe.');
+  h.getRange(i + 1, r[1]).setValue(d.de === 'notas' ? 'Activa' : d.de === 'eventos' ? 'Activo' : v[i][7] ? 'Hecho' : 'Pendiente');
 }
 
 function usuarios_(yo) {
@@ -225,7 +245,8 @@ function leer_(yo) {
   return vista_(c, yo);
 }
 
-function parteDe_(tipo) {
+function parteDe_(tipo, d) {
+  if (tipo === 'regresar') return d.de;
   if (/^usuario/.test(tipo)) return 'equipo';
   if (tipo === 'nota' || tipo === 'archivarNota' || tipo === 'acomodarNotas') return 'notas';
   if (/evento/i.test(tipo)) return 'eventos';
@@ -242,7 +263,8 @@ function accion_(tipo, d, yo) {
   const candado = LockService.getScriptLock();
   candado.waitLock(15000);
   try {
-    if (/^usuario/.test(tipo)) cambiarUsuario_(tipo, d, yo);
+    if (tipo === 'regresar') regresar_(d);
+    else if (/^usuario/.test(tipo)) cambiarUsuario_(tipo, d, yo);
     else if (tipo === 'nota' || tipo === 'pendiente') {
       const nombre = tipo === 'nota' ? 'Notas' : 'Pendientes';
       const t = texto_(d.texto);
@@ -297,7 +319,7 @@ function accion_(tipo, d, yo) {
     }
     SpreadsheetApp.flush();
     const c = copia_();
-    delete c[parteDe_(tipo)];
+    delete c[parteDe_(tipo, d)];
     Object.keys(PARTES).forEach(function (k) { if (!c[k]) c[k] = PARTES[k](); });
     CacheService.getScriptCache().put('turno', Utilities.getUuid(), 21600);
     guardarCopia_(c);

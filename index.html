@@ -115,9 +115,16 @@ dialog{max-height:92vh;overflow:auto}
 #dReporte .fijo input{width:24px;height:24px;flex:none}
 #rTexto{width:100%;height:300px;font:16px/1.45 Arial,sans-serif;background:var(--fondo);color:inherit;border:1px solid var(--linea);border-radius:10px;padding:12px;resize:vertical}
 .fila[data-id^=tmp]{pointer-events:none}
-#controles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
-#controles button{min-height:62px;border:1px solid var(--linea);border-radius:12px;background:var(--fondo);font-weight:600;padding:8px}
-#controles button.on{background:var(--marca);border-color:var(--marca);color:#fff}
+#tira{position:sticky;top:0;z-index:5;background:var(--marca);color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:9px 28px}
+#tira span{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+#tira button{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:9px;padding:9px 14px;font-weight:600;font-size:16px}
+#tira button.on,#tira #soltar{background:#fff;color:var(--marca)}
+.fuera #tira,.tv #tira{display:none}
+.barra{gap:10px;flex-wrap:wrap}
+.btele{display:inline-flex;align-items:center;gap:9px;background:var(--tarjeta);border:1px solid var(--gris);border-radius:10px;padding:10px 16px;font-weight:600;font-size:17px}
+.btele svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2}
+.btele.on{background:var(--marca);border-color:var(--marca);color:#fff}
+@media(max-width:700px){#tira{padding:9px 16px}#tira span{margin-left:0}#tira button{font-size:15px;padding:9px 11px}.barra{gap:8px}.barra>*{flex:1 1 auto;justify-content:center;font-size:15px;padding:10px 12px}}
 .vacio{color:var(--suave);font-size:22px;padding:36px 0}
 .guinda{--c:var(--marca)}.azul{--c:#2563a8}.morado{--c:#6b3fa0}.turquesa{--c:#0f766e}.naranja{--c:#b4530a}
 .cal{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:28px;align-items:start}
@@ -198,6 +205,10 @@ form.pie{display:flex;gap:10px}
 #aviso.error{background:#b3261e}
 .tv footer,.tv .fila select,.tv .mini:not(.mv){display:none}
 .tv main{padding-top:14px;padding-bottom:6px}
+#cual{display:none}.tv #cual{display:block;font-size:26px;font-weight:700;color:var(--marca);margin-right:12px}
+.tv nav{position:fixed;left:0;right:0;bottom:0;z-index:6;border-top:1px solid #e6e4e5;box-shadow:0 -6px 24px rgba(0,0,0,.12);transform:translateY(110%);transition:transform .3s}
+.tv.mueve nav,.tv nav:focus-within{transform:none}
+.tv:not(.mueve){cursor:none}
 .solotv{display:none}.tv .solotv{display:block}
 .tv #aviso{bottom:40px;font-size:30px}
 dialog{border:0;border-radius:16px;padding:24px;width:440px;max-width:92vw;background:var(--tarjeta);color:var(--tinta)}
@@ -223,10 +234,11 @@ footer{padding:10px 16px}form.pie{flex-wrap:wrap;gap:8px}#entrada{flex-basis:100
 </head>
 <body>
 <header>
-  <div id="hora"></div><div id="fecha"></div>
+  <div id="hora"></div><div id="fecha"></div><div id="cual"></div>
   <div class="logo" id="logo"></div>
 </header>
 <nav id="nav"></nav>
+<div id="tira" hidden><b>La tele copia lo que haces aquí</b><span><button type="button" data-c="auto">Que cambie sola</button><button type="button" id="soltar">Dejar de moverla</button></span></div>
 <div id="cinta" hidden></div>
 <section id="puerta"><form id="fEntrar">
   <h2 id="pTitulo">Entrar al tablero</h2>
@@ -252,8 +264,8 @@ footer{padding:10px 16px}form.pie{flex-wrap:wrap;gap:8px}#entrada{flex-basis:100
     <button class="pri">Guardar</button>
     <button type="button" id="mas" class="mini">Más</button>
   </form>
-  <div class="ayuda"><span class="teclas">1 notas · 2 pendientes · 3 quién lo hace · 4 calendario · N, P, E escribir · ↑ ↓ y Enter para marcar hecho</span>
-  <span><button id="alatele">Control de la tele</button><button id="tele">Modo tele</button><button id="usuarios">Usuarios</button><button id="ajustar">Apariencia</button><button id="salir">Cerrar sesión</button></span></div>
+  <div class="ayuda"><span class="teclas">1 notas · 2 pendientes · 3 quién lo hace · 4 calendario · N, P, E escribir · F pantalla completa · ↑ ↓ y Enter para marcar hecho</span>
+  <span><button id="alatele">Mover la tele</button><button id="tele">Modo tele</button><button id="completa">Pantalla completa</button><button id="usuarios">Usuarios</button><button id="ajustar">Apariencia</button><button id="salir">Cerrar sesión</button></span></div>
 </footer>
 <div id="aviso" role="status"></div>
 <dialog id="dEvento"><form id="fEvento"><h2>Editar evento</h2>
@@ -269,13 +281,6 @@ footer{padding:10px 16px}form.pie{flex-wrap:wrap;gap:8px}#entrada{flex-basis:100
   <label class="fijo"><input type="checkbox" id="rEventos">Agregar los eventos de las próximas dos semanas</label>
   <textarea id="rTexto" aria-label="Texto del reporte"></textarea>
   <div class="pies"><button type="button" class="mini" id="rCerrar" style="margin-right:auto">Cerrar</button><button type="button" class="mini" id="rCopiar">Copiar</button><a class="wa" id="rEnviar" target="_blank" rel="noopener" href="https://wa.me/">Abrir WhatsApp</a></div></dialog>
-<dialog id="dTele"><h2>Control de la tele</h2><div id="controles">
-  <button type="button" data-o="1">Pendientes</button><button type="button" data-o="2">Quién lo hace</button>
-  <button type="button" data-o="3-mes">Calendario: mes</button><button type="button" data-o="3-semana">Calendario: semana</button>
-  <button type="button" data-o="3-agenda">Calendario: agenda</button><button type="button" data-o="1-auto">Que cambie sola</button>
-  <button type="button" data-o="1-arriba">Subir ▲</button><button type="button" data-o="1-abajo">Bajar ▼</button></div>
-  <small>La tele debe estar en Modo tele. Tarda unos segundos en cambiar.</small>
-  <div class="pies"><button type="button" class="pri" id="tCerrar">Cerrar</button></div></dialog>
 <dialog id="dPersona"><form method="dialog"><h2>¿Quién lo va a hacer?</h2><input type="text" id="perNombre" maxlength="60" autocomplete="off" placeholder="Ej.: Evelin y Jair" aria-label="Nombre de la persona" required><div class="pies"><button type="button" class="mini" id="perNo">Cancelar</button><button class="pri" value="ok">Listo</button></div></form></dialog>
 <dialog id="dUsuarios"><h2>Usuarios</h2><div id="listaU"></div>
   <form id="fNuevo"><h3>Agregar usuario</h3>
@@ -361,19 +366,30 @@ function recibir(n){
   datos=n; cargado=true;
   if(aj) apariencia();
   const v=n.ajustes.vista||'';
-  if(document.body.classList.contains('tv') && v && v!==vistaTele){ const inicio=vistaTele===null; vistaTele=v; if(!(inicio&&/abajo|arriba/.test(v))){ obedecer(v); return; } }
+  if(document.body.classList.contains('tv') && v && v!==vistaTele){ vistaTele=v; obedecer(v); return; }
   vistaTele=v; if(cambio) pintar();
 }
+// "Mover la tele": encendido, lo que se abre aquí se abre también allá; apagado, cada pantalla va por su lado.
+let control=false, tOrden;
+function moverTele(si){ control=si; $('tira').hidden=!si; document.querySelectorAll('#tira .on').forEach(b=>b.classList.remove('on')); if(si) seguirTele(); pintar(); }
+function ordenar(c){ ultimoArriba=arriba(); mandar('ajustes',{vista:vista+'-'+Date.now()+'-'+c+'-'+dia.replace(/-/g,'')+'-'+arriba()}); }
+// Qué tarjeta va hasta arriba, para que la tele baje a la misma.
+function arriba(){ if(vista===3||scrollY<40) return 0; const y=$('tira').offsetHeight+10, v=[...document.querySelectorAll('#lista .fila')], i=v.findIndex(f=>f.getBoundingClientRect().bottom>y+30); return Math.max(0,i); }
+let ultimoArriba=0; addEventListener('scroll',()=>{ if(!control||vista===3) return; clearTimeout(tOrden); tOrden=setTimeout(()=>{ if(control&&arriba()!==ultimoArriba) ordenar(''); },350); },{passive:true});
+function seguirTele(){ if(!control) return; document.querySelectorAll('#tira .on').forEach(b=>b.classList.remove('on')); clearTimeout(tOrden); tOrden=setTimeout(()=>{ if(control) ordenar(vista===3?modoCal:''); },200); }
 // Órdenes del control: vista, movimiento o cambiar sola cada 30 segundos.
 let tAuto;
 function obedecer(v){
   const o=v.split('-'), c=o[2]||'';
-  if(c==='abajo'||c==='arriba'){ scrollBy({top:(c==='abajo'?1:-1)*innerHeight*.6,behavior:'smooth'}); pintar(); return; }
-  clearInterval(tAuto); scrollTo(0,0);
+  const bajar=()=>{ const n=+o[4]||0, f=document.querySelectorAll('#lista .fila')[n]; scrollTo({top:n&&f?f.getBoundingClientRect().top+scrollY-20:0,behavior:'smooth'}); };
+  clearInterval(tAuto);
+  if(!c&&+o[0]===vista&&vista!==3){ pintar(); bajar(); return; }
+  scrollTo(0,0);
   if(c==='auto') tAuto=setInterval(()=>{ if(document.body.classList.contains('tv')){ scrollTo(0,0); ir(vista===3?1:vista+1); } else clearInterval(tAuto); },30000);
   if(/^(mes|semana|agenda)$/.test(c)) modoCal=c;
-  if(o[0]==='3'){ const h=new Date(); dia=iso(h); mes=new Date(h.getFullYear(),h.getMonth(),1); }
-  ir(+o[0]||0);
+  if(o[0]==='3'){ const h=/^\d{8}$/.test(o[3]||'')?new Date(+o[3].slice(0,4),o[3].slice(4,6)-1,+o[3].slice(6)):new Date(); dia=iso(h); mes=new Date(h.getFullYear(),h.getMonth(),1); }
+  if(o[0]==='0'&&!EDITA){ pintar(); return; }
+  ir(+o[0]||0); if(!c) setTimeout(bajar,900);
 }
 // El cambio se ve al instante; se guarda por detrás y, si falla, se regresa a como estaba.
 function adelantar(tipo,d){
@@ -505,8 +521,8 @@ function feriado(k){
 const eventosDe = k => datos.eventos.filter(e=>e.fecha===k).sort(porHora), pendDe = k => datos.pendientes.filter(p=>p.para===k&&!p.hecho).sort(porFecha);
 const horario = e => e.hora ? H12(e.hora)+(e.fin?' a '+H12(e.fin):'') : 'Todo el día';
 function faltan(k){ const n=Math.round((aFecha(k)-aFecha(iso(new Date())))/864e5); return n===0?'Hoy':n===1?'Mañana':'En '+n+' días'; }
-function elegir(k){ dia=k; const d=aFecha(k); mes=new Date(d.getFullYear(),d.getMonth(),1); if($('tipo').value==='evento') $('cuando').value=k; pintar(); }
-function verCal(m){ modoCal=m; guarda('cal',m); desliza=0; entrar=true; pintar(); }
+function elegir(k){ dia=k; const d=aFecha(k); mes=new Date(d.getFullYear(),d.getMonth(),1); if($('tipo').value==='evento') $('cuando').value=k; pintar(); seguirTele(); }
+function verCal(m){ modoCal=m; guarda('cal',m); desliza=0; entrar=true; pintar(); seguirTele(); }
 function mover(n){
   desliza=n;
   if(modoCal==='semana') elegir(iso(mas(aFecha(dia),n*(innerWidth>700?7:3))));
@@ -535,7 +551,7 @@ function vistaMes(){
   ['lun','mar','mié','jue','vie','sáb','dom'].forEach(d=>r.append(el('div','sem',d)));
   const semanas=Math.ceil(((mes.getDay()+6)%7+new Date(mes.getFullYear(),mes.getMonth()+1,0).getDate())/7);
   // Las semanas se reparten el alto de la pantalla.
-  const z=+$('lista').style.zoom||1, tv=document.body.classList.contains('tv'), libre=(innerHeight-(tv?265:$('cinta').hidden?275:325))/z-(tv?104:80), alto=innerWidth>700?Math.max(tv?84:106,Math.floor(libre/semanas)):56;
+  const z=+$('lista').style.zoom||1, tv=document.body.classList.contains('tv'), libre=(innerHeight-(tv?200:$('cinta').hidden?275:325))/z-(tv?104:80), alto=innerWidth>700?Math.max(tv?84:106,Math.floor(libre/semanas)):56;
   r.style.setProperty('--alto',alto+'px'); const caben=innerWidth>700?Math.max(1,Math.floor((alto-36)/29)):4;
   for(let i=0;i<semanas*7;i++){
     const d=mas(ini,i), k=iso(d), f=feriado(k), ev=eventosDe(k), pe=pendDe(k), todo=ev.map(x=>[x,true]).concat(pe.map(x=>[x,false]));
@@ -687,8 +703,9 @@ function pintar(){
   const cuenta=[datos.notas.length,abiertos.filter(p=>!p.hecho).length,0,0];
   poner($('nav'),...VISTAS.map((v,i)=>{ const b=el('button',i===vista?'on':'',v+(cuenta[i]?' ('+cuenta[i]+')':'')); b.onclick=()=>ir(i); b.hidden=!i&&!EDITA; return b; }));
   if(document.body.classList.contains('tv')){ const b=el('button','der','Salir de modo tele'); b.onclick=()=>modoTele(false); $('nav').append(b); }
+  $('cual').textContent=VISTAS[vista];
   L.textContent=''; L.classList.toggle('entra',entrar); entrar=!cargado;
-  if(cargado&&vista<3){ const b=el('div','barra'); b.append(botonWa('Reporte para WhatsApp',()=>abrirReporte(['notas','todos','personas'][vista]))); L.append(b); }
+  if(cargado&&(vista<3||(EDITA&&!control))){ const b=el('div','barra'); if(EDITA&&!control){ const t=el('button','btele'+(control?' on':'')); t.type='button'; t.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8"/></svg>'; t.append(control?'Moviendo la tele':'Mover la tele'); t.setAttribute('aria-pressed',control); t.onclick=()=>moverTele(!control); b.append(t); } if(vista<3) b.append(botonWa('Reporte para WhatsApp',()=>abrirReporte(['notas','todos','personas'][vista]))); L.append(b); }
   if(!cargado) L.append(el('div','vacio','Cargando…'));
   else if(vista===0){ [...datos.notas].sort((a,b)=>(a.orden||1e9)-(b.orden||1e9)||a.num-b.num).forEach(n=>L.append(filaNota(n))); if(!datos.notas.length) L.append(el('div','vacio','No hay notas. Escribe la primera abajo.')); }
   else if(vista===1){
@@ -711,8 +728,22 @@ function modo(t){
   $('tipo').value=t; $('para').hidden=$('prio').hidden=t!=='pendiente'; $('cuando').hidden=t==='nota'; $('horaEv').hidden=$('horaFin').hidden=$('colores').hidden=t!=='evento'; $('cuando').required=t==='evento';
   $('cuando').value=t==='evento'?dia:''; $('entrada').placeholder={nota:'Escribe una nota y presiona Enter',pendiente:'Escribe el pendiente. Usa @nombre para asignarlo',evento:'Escribe el evento o recordatorio'}[t];
 }
-function ir(i){ i=(i+4)%4||0; if(!i&&!EDITA) i=vista===1?3:1; vista=i; sel=-1; entrar=true; zoom(); modo(['nota','pendiente','pendiente','evento'][vista]); pintar(); }
-function modoTele(si){ document.body.classList.toggle('tv',si); guarda('tv',si?'1':''); zoom(); pintar(); }
+function ir(i){ i=(i+4)%4||0; if(!i&&!EDITA) i=vista===1?3:1; vista=i; sel=-1; entrar=true; zoom(); modo(['nota','pendiente','pendiente','evento'][vista]); pintar(); seguirTele(); }
+// Pantalla completa: esconde la barra del navegador. Solo se puede pedir con un clic o una tecla.
+const hayCompleta = document.fullscreenEnabled||document.webkitFullscreenEnabled, enCompleta = () => document.fullscreenElement||document.webkitFullscreenElement;
+function completa(si){ try { const e=document.documentElement, f=si?(e.requestFullscreen||e.webkitRequestFullscreen):(document.exitFullscreen||document.webkitExitFullscreen); if(hayCompleta&&!!enCompleta()!==si){ const x=f.call(si?e:document); if(x&&x.catch) x.catch(()=>{}); } } catch(e){} }
+const alCambiar=()=>{ $('completa').textContent=enCompleta()?'Salir de pantalla completa':'Pantalla completa'; };
+addEventListener('fullscreenchange',alCambiar); document.addEventListener('webkitfullscreenchange',alCambiar);
+$('completa').hidden=!hayCompleta; $('completa').onclick=()=>completa(!enCompleta());
+// En modo tele el menú se esconde y vuelve al mover el mouse o tocar la pantalla.
+let tMueve; const asoma=()=>{ if(!document.body.classList.contains('tv')) return; document.body.classList.add('mueve'); clearTimeout(tMueve); tMueve=setTimeout(()=>document.body.classList.remove('mueve'),4000); };
+['mousemove','pointerdown'].forEach(x=>addEventListener(x,asoma));
+// Si la tele se recarga, el primer botón que se pique la regresa a pantalla completa.
+let yaPedida=false; const retoma=()=>{ if(!yaPedida&&sesion&&document.body.classList.contains('tv')){ yaPedida=true; completa(true); } };
+addEventListener('click',retoma); addEventListener('keydown',retoma);
+$('alatele').onclick=()=>moverTele(!control); $('soltar').onclick=()=>moverTele(false);
+$('tira').onclick=e=>{ const c=e.target.dataset.c; if(!c) return; if(c==='auto'){ e.target.classList.add('on'); } ordenar(c); };
+function modoTele(si){ if(si&&control) moverTele(false); yaPedida=true; completa(si); document.body.classList.remove('mueve'); document.body.classList.toggle('tv',si); guarda('tv',si?'1':''); zoom(); pintar(); }
 let primera=false;
 function aplicarRol(r){
   ROL=r; EDITA=r==='editor';
@@ -731,7 +762,7 @@ async function mostrarPuerta(){
 }
 function cerrar(){
   sesion=''; guarda('sesion',''); cargado=false; vistaTele=null; cintaAntes=''; version++; datos={notas:[],pendientes:[],eventos:[],equipo:[],ajustes:datos.ajustes};
-  $('lista').textContent=''; $('cinta').textContent=''; document.querySelectorAll('dialog[open]').forEach(d=>d.close()); mostrarPuerta();
+  control=false; $('tira').hidden=true; $('lista').textContent=''; $('cinta').textContent=''; document.querySelectorAll('dialog[open]').forEach(d=>d.close()); mostrarPuerta();
 }
 $('fEntrar').onsubmit=async e=>{
   e.preventDefault(); $('pError').textContent=''; $('pBoton').disabled=true;
@@ -772,9 +803,6 @@ $('rCerrar').onclick=()=>$('dReporte').close();
 $('perNo').onclick=()=>$('dPersona').close('');
 $('tipo').onchange=e=>modo(e.target.value);
 $('tele').onclick=()=>modoTele(true);
-$('alatele').onclick=()=>$('dTele').showModal();
-$('tCerrar').onclick=()=>$('dTele').close();
-$('controles').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; [...$('controles').querySelectorAll('button')].forEach(x=>x.classList.toggle('on',x===b)); const o=b.dataset.o.split('-'); mandar('ajustes',{vista:o[0]+'-'+Date.now()+'-'+(o[1]||'')}); };
 ['#fafafa','#f7f3ea','#e6eef5','#e8f0e6','#f6e3e6','#1d1518','#14212e'].forEach(c=>{ const b=el('button'); b.type='button'; b.style.background=c; b.setAttribute('aria-label','Fondo '+c); b.onclick=()=>{ $('aFondo').value=c; mandar('ajustes',{fondo:c}); }; $('fondos').append(b); });
 { const i=el('input'); i.type='color'; i.id='aFondo'; i.setAttribute('aria-label','Otro color de fondo'); $('fondos').append(i); }
 $('ajustar').onclick=()=>{ const a=ajustes(); $('aFondo').value=a.fondo; $('aColor').value=a.color; $('aLetra').value=a.letra; $('aTam').value=a.tamano; $('aVel').value=a.velocidad; $('aCinta').checked=a.cinta==='1'; $('dAjustes').showModal(); };
@@ -810,6 +838,7 @@ document.addEventListener('keydown',e=>{
   else if(k==='enter'&&!e.target.matches('button')&&sel>=0){ const f=resaltar()[sel], p=f&&datos.pendientes.find(x=>x.id===f.dataset.id); if(p) marcar(p); else return; }
   else if(k.length===1&&i>=0&&EDITA){ if(document.body.classList.contains('tv')) modoTele(false); ir([0,1,3][i]); $('entrada').focus(); }
   else if(vista===3&&'msa'.indexOf(k)>=0&&k.length===1) verCal(['mes','semana','agenda']['msa'.indexOf(k)]);
+  else if(k==='f') completa(!enCompleta());
   else if(k==='t') modoTele(!document.body.classList.contains('tv'));
   else return;
   e.preventDefault();

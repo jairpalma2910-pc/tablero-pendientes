@@ -236,7 +236,9 @@ function parteDe_(tipo) {
 function accion_(tipo, d, yo) {
   const rol = yo.rol;
   d.quien = yo.nombre;
-  if (rol !== 'editor' && !(rol === 'equipo' && tipo === 'hecho')) throw new Error('Tu acceso no permite este cambio.');
+  // Mover la tele lo puede hacer cualquier usuario, pero solo eso: no toca los demás ajustes.
+  const soloTele = tipo === 'ajustes' && Object.keys(d).every(function (k) { return k === 'vista' || k === 'quien'; }) && /^[0-3]-\d+-[a-z]*-\d{8}-\d+$/.test(d.vista || '');
+  if (rol !== 'editor' && !soloTele && !(rol === 'equipo' && tipo === 'hecho')) throw new Error('Tu acceso no permite este cambio.');
   const candado = LockService.getScriptLock();
   candado.waitLock(15000);
   try {

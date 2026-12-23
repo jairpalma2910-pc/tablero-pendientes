@@ -705,7 +705,7 @@ function pintar(){
   if(document.body.classList.contains('tv')){ const b=el('button','der','Salir de modo tele'); b.onclick=()=>modoTele(false); $('nav').append(b); }
   $('cual').textContent=VISTAS[vista];
   L.textContent=''; L.classList.toggle('entra',entrar); entrar=!cargado;
-  if(cargado&&(vista<3||(EDITA&&!control))){ const b=el('div','barra'); if(EDITA&&!control){ const t=el('button','btele'+(control?' on':'')); t.type='button'; t.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8"/></svg>'; t.append(control?'Moviendo la tele':'Mover la tele'); t.setAttribute('aria-pressed',control); t.onclick=()=>moverTele(!control); b.append(t); } if(vista<3) b.append(botonWa('Reporte para WhatsApp',()=>abrirReporte(['notas','todos','personas'][vista]))); L.append(b); }
+  if(cargado&&(vista<3||!control)){ const b=el('div','barra'); if(!control){ const t=el('button','btele'+(control?' on':'')); t.type='button'; t.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8"/></svg>'; t.append(control?'Moviendo la tele':'Mover la tele'); t.setAttribute('aria-pressed',control); t.onclick=()=>moverTele(!control); b.append(t); } if(vista<3) b.append(botonWa('Reporte para WhatsApp',()=>abrirReporte(['notas','todos','personas'][vista]))); L.append(b); }
   if(!cargado) L.append(el('div','vacio','Cargando…'));
   else if(vista===0){ [...datos.notas].sort((a,b)=>(a.orden||1e9)-(b.orden||1e9)||a.num-b.num).forEach(n=>L.append(filaNota(n))); if(!datos.notas.length) L.append(el('div','vacio','No hay notas. Escribe la primera abajo.')); }
   else if(vista===1){
@@ -748,7 +748,7 @@ let primera=false;
 function aplicarRol(r){
   ROL=r; EDITA=r==='editor';
   ['editor','equipo','ver'].forEach(x=>document.body.classList.toggle('rol-'+x,x===r));
-  ['forma','alatele','usuarios','ajustar'].forEach(k=>$(k).hidden=!EDITA);
+  ['forma','usuarios','ajustar'].forEach(k=>$(k).hidden=!EDITA);
   document.querySelector('footer').classList.toggle('mas',!EDITA);
   if(!EDITA&&vista===0) vista=1;
 }

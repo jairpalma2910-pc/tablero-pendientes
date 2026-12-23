@@ -1,8 +1,8 @@
 /** @OnlyCurrentDoc */
 // Tablero de pendientes: servidor. La base de datos es esta misma hoja de cálculo.
 const HOJAS = {
-  Notas: ['ID', 'Numero', 'Nota', 'Autor', 'Fecha', 'Estado'],
-  Pendientes: ['ID', 'Numero', 'Pendiente', 'Asignado a', 'Creado por', 'Fecha creado', 'Estado', 'Hecho por', 'Fecha hecho', 'Para cuando', 'Prioridad'],
+  Notas: ['ID', 'Numero', 'Nota', 'Autor', 'Fecha', 'Estado', 'Orden'],
+  Pendientes: ['ID', 'Numero', 'Pendiente', 'Asignado a', 'Creado por', 'Fecha creado', 'Estado', 'Hecho por', 'Fecha hecho', 'Para cuando', 'Prioridad', 'Orden'],
   Eventos: ['ID', 'Fecha', 'Hora', 'Evento', 'Autor', 'Estado', 'Hasta', 'Color'],
   Ajustes: ['Clave', 'Valor'],
   Usuarios: ['Usuario', 'Nombre', 'Acceso', 'Sal', 'Contraseña cifrada'],
@@ -14,11 +14,10 @@ function configurar() {
   const libro = SpreadsheetApp.getActiveSpreadsheet();
   Object.keys(HOJAS).forEach(function (nombre) {
     const hoja = libro.getSheetByName(nombre) || libro.insertSheet(nombre);
-    if (hoja.getLastRow() === 0) {
-      hoja.appendRow(HOJAS[nombre]);
-      hoja.getRange(1, 1, 1, HOJAS[nombre].length).setFontWeight('bold');
-      hoja.setFrozenRows(1);
-    }
+    // Se puede volver a ejecutar: solo repasa los títulos, no toca los datos.
+    hoja.getRange(1, 1, 1, HOJAS[nombre].length).setValues([HOJAS[nombre]]);
+    hoja.getRange(1, 1, 1, HOJAS[nombre].length).setFontWeight('bold');
+    hoja.setFrozenRows(1);
   });
   hoja_('Usuarios').hideSheet();
   hoja_('Sesiones').hideSheet();
@@ -188,12 +187,12 @@ function leer_(yo) {
   return {
     yo: { nombre: yo.nombre, rol: rol },
     notas: rol !== 'editor' ? [] : filas_('Notas').filter(function (f) { return f[5] !== 'Archivada'; }).map(function (f) {
-      return { id: String(f[0]), num: f[1], texto: String(f[2]), autor: String(f[3]), fecha: fecha_(f[4]) };
+      return { id: String(f[0]), num: f[1], texto: String(f[2]), autor: String(f[3]), fecha: fecha_(f[4]), orden: Number(f[6]) || 0 };
     }),
     pendientes: filas_('Pendientes').filter(function (f) { return f[6] !== 'Archivado'; }).map(function (f) {
       return {
         id: String(f[0]), num: f[1], texto: String(f[2]), asignado: String(f[3]), autor: String(f[4]),
-        fecha: fecha_(f[5]), hecho: f[6] === 'Hecho', hechoPor: String(f[7]), hechoFecha: fecha_(f[8]), para: dia_(f[9], 'yyyy-MM-dd'), prioridad: prioridad_(f[10])
+        fecha: fecha_(f[5]), hecho: f[6] === 'Hecho', hechoPor: String(f[7]), hechoFecha: fecha_(f[8]), para: dia_(f[9], 'yyyy-MM-dd'), prioridad: prioridad_(f[10]), orden: Number(f[11]) || 0
       };
     }),
     eventos: filas_('Eventos').filter(function (f) { return f[5] !== 'Archivado'; }).map(function (f) {
@@ -236,6 +235,13 @@ function accion_(tipo, d, yo) {
         const i = h.getDataRange().getValues().findIndex(function (f) { return f[0] === k; });
         if (i < 1) h.appendRow([k, "'" + v]); else h.getRange(i + 1, 2).setValue("'" + v);
       });
+    } else if (tipo === 'acomodar' || tipo === 'acomodarNotas') {
+      const pend = tipo === 'acomodar', h = hoja_(pend ? 'Pendientes' : 'Notas'), v = h.getDataRange().getValues(), col = pend ? 12 : 7, pos = {};
+      (d.ids || []).slice(0, 2000).forEach(function (id, i) { pos[String(id)] = i + 1; });
+      if (v.length > 1) h.getRange(2, col, v.length - 1, 1).setValues(v.slice(1).map(function (f) { return [pos[String(f[0])] || f[col - 1] || '']; }));
+      const i = pend ? v.findIndex(function (f) { return String(f[0]) === d.id; }) : 0;
+      if (i > 0 && d.asignado !== undefined) h.getRange(i + 1, 4).setValue(texto_(d.asignado, 60));
+      if (i > 0 && d.prioridad) h.getRange(i + 1, 11).setValue(prioridad_(d.prioridad));
     } else {
       const deNotas = tipo === 'archivarNota';
       const deEventos = tipo === 'archivarEvento' || tipo === 'eventoEditar';

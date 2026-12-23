@@ -58,7 +58,13 @@ h2{font-size:20px;margin:26px 0 10px;color:var(--suave)}
 .personas{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:24px;align-items:start}
 .personas h2,.dia h2{margin:0 0 12px;font-size:24px;color:var(--tinta)}
 .personas h2{padding-bottom:8px;border-bottom:2px solid var(--oro)}
-.personas .txt{font-size:20px}
+/* Tarjeta: controles arriba y el texto abajo, a todo el ancho. */
+.personas .fila,.dia .fila{flex-wrap:wrap;gap:8px 12px;padding:14px 16px}
+.personas .txt,.dia .fila .txt{order:5;flex:1 0 100%;font-size:19px;line-height:1.4;overflow-wrap:break-word}
+.personas .sema,.dia .sema{margin-left:auto;min-width:0;font-size:15px}
+.personas .check,.dia .check{width:36px;height:36px}
+.personas .num,.dia .num{font-size:18px;min-width:0}
+.personas .txt small,.dia .txt small{margin-top:4px}
 .personas .fila select{display:none}
 .rol-equipo .fila select,.rol-ver .fila select,.rol-equipo .fila .mini,.rol-ver .fila .mini,.rol-equipo .teclas,.rol-ver .teclas{display:none}
 .rol-ver .fila:not(.hecho) .check{opacity:.45}.check:disabled{cursor:default}
@@ -168,7 +174,7 @@ dialog{max-height:92vh;overflow:auto}
 .punto.on{box-shadow:0 0 0 3px var(--tinta)}
 #fEvento label{flex-direction:column;align-items:stretch;gap:5px}#fEvento input{width:100%;padding:11px}
 .dos{display:flex;gap:12px}.dos label{flex:1;min-width:0}
-.dia .fila{flex-wrap:wrap}.dia .txt{font-size:20px;flex-basis:60%}.dia .fila select{display:none}
+.dia .fila select{display:none}
 footer{position:sticky;bottom:0;background:var(--tarjeta);border-top:1px solid var(--linea);padding:12px 28px}
 form.pie{display:flex;gap:10px}
 #para{width:170px;text-overflow:ellipsis}
@@ -257,7 +263,7 @@ footer{padding:10px 16px}form.pie{flex-wrap:wrap;gap:8px}#entrada{flex-basis:100
   <label class="fijo"><input type="checkbox" id="rEventos">Agregar los eventos de las próximas dos semanas</label>
   <textarea id="rTexto" aria-label="Texto del reporte"></textarea>
   <div class="pies"><button type="button" class="mini" id="rCerrar" style="margin-right:auto">Cerrar</button><button type="button" class="mini" id="rCopiar">Copiar</button><a class="wa" id="rEnviar" target="_blank" rel="noopener" href="https://wa.me/">Abrir WhatsApp</a></div></dialog>
-<dialog id="dPersona"><form method="dialog"><h2>¿Quién lo va a hacer?</h2><input type="text" id="perNombre" maxlength="60" autocomplete="off" placeholder="Nombre de la persona" aria-label="Nombre de la persona" required><div class="pies"><button type="button" class="mini" id="perNo">Cancelar</button><button class="pri" value="ok">Listo</button></div></form></dialog>
+<dialog id="dPersona"><form method="dialog"><h2>¿Quién lo va a hacer?</h2><input type="text" id="perNombre" maxlength="60" autocomplete="off" placeholder="Ej.: Evelin y Jair" aria-label="Nombre de la persona" required><div class="pies"><button type="button" class="mini" id="perNo">Cancelar</button><button class="pri" value="ok">Listo</button></div></form></dialog>
 <dialog id="dUsuarios"><h2>Usuarios</h2><div id="listaU"></div>
   <form id="fNuevo"><h3>Agregar usuario</h3>
   <label>Nombre<input type="text" id="uNombre" maxlength="60" autocomplete="off" required></label>
@@ -551,7 +557,7 @@ function asentar(f,m){
   const de=x=>datos.pendientes.find(p=>p.id===x), p=de(id), pr=x=>PRIOS.indexOf(x.prioridad||'Media'), a=antes&&de(antes), b=sigue&&de(sigue), d={id}; let q=pr(p);
   if(a&&q<pr(a)) q=pr(a); if(b&&q>pr(b)) q=pr(b);
   if(q!==pr(p)) d.prioridad=PRIOS[q];
-  if(caja.dataset.persona!==undefined&&caja.dataset.persona!==p.asignado) d.asignado=caja.dataset.persona;
+  const col=f.closest('section[data-persona]'); if(col&&caja!==col){ const n=caja.dataset.persona; d.asignado=n?juntar([...new Set(personasDe(p).map(x=>x===col.dataset.persona?n:x))]):''; }
   d.ids=meter(datos.pendientes.filter(x=>!x.hecho).sort(porFecha).map(x=>x.id));
   datos.pendientes.forEach(x=>{ if(!x.hecho) x.orden=d.ids.indexOf(x.id)+1; }); if(d.prioridad) p.prioridad=d.prioridad; if(d.asignado!==undefined) p.asignado=d.asignado;
   pintar(); if(d.prioridad) avisar('Prioridad '+d.prioridad.toLowerCase()+': '+p.texto); mandar('acomodar',d);
@@ -565,10 +571,10 @@ function armarReporte(){
   const fecha=new Date().toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   L.push('*'+($('rTitulo').value.trim()||'Pendientes')+'*',fecha.charAt(0).toUpperCase()+fecha.slice(1));
   if(q==='notas'){ L.push(''); [...datos.notas].sort((a,b)=>(a.orden||1e9)-(b.orden||1e9)||a.num-b.num).forEach((n,i)=>L.push((i+1)+'. '+n.texto)); if(!datos.notas.length) L.push('No hay notas.'); $('rTexto').value=L.join('\n'); return; }
-  const uno=q.slice(0,2)==='p:'?q.slice(2):null, van=p=>uno===null||p.asignado===uno, ab=datos.pendientes.filter(p=>!p.hecho&&van(p)&&(q!=='hoy'||(p.para&&p.para<=hoy))).sort(porFecha);
-  let n=0; const linea=(p,quien)=>{ const x=[]; if(quien&&p.asignado) x.push('👤 '+p.asignado); if(p.para) x.push(p.para<hoy?'⚠️ Atrasado, era para '+dm(p.para):'📅 '+(p.para===hoy?'Hoy, ':'')+dm(p.para)); L.push((++n)+'. '+(q==='personas'?LUZ[p.prioridad||'Media']+' ':'')+p.texto); if(x.length) L.push('    '+x.join('  ')); };
+  const uno=q.slice(0,2)==='p:'?q.slice(2):null, van=p=>uno===null||personasDe(p).includes(uno), ab=datos.pendientes.filter(p=>!p.hecho&&van(p)&&(q!=='hoy'||(p.para&&p.para<=hoy))).sort(porFecha);
+  let n=0; const linea=(p,quien)=>{ const x=[]; if(quien&&p.asignado) x.push('👤 '+juntar(personasDe(p))); if(p.para) x.push(p.para<hoy?'⚠️ Atrasado, era para '+dm(p.para):'📅 '+(p.para===hoy?'Hoy, ':'')+dm(p.para)); L.push((++n)+'. '+(q==='personas'?LUZ[p.prioridad||'Media']+' ':'')+p.texto); if(x.length) L.push('    '+x.join('  ')); };
   if(uno!==null) L.push('👤 '+(uno||'Sin asignar'));
-  if(q==='personas') [...new Set(ab.map(p=>p.asignado))].sort((a,b)=>!a-!b||a.localeCompare(b)).forEach(k=>{ L.push('','👤 *'+(k||'Sin asignar')+'*'); ab.filter(p=>p.asignado===k).forEach(p=>linea(p,false)); });
+  if(q==='personas') [...new Set(ab.flatMap(personasDe))].sort((a,b)=>!a-!b||a.localeCompare(b)).forEach(k=>{ L.push('','👤 *'+(k||'Sin asignar')+'*'); ab.filter(p=>personasDe(p).includes(k)).forEach(p=>linea(p,false)); });
   else PRIOS.forEach(k=>{ const g=ab.filter(p=>(p.prioridad||'Media')===k); if(g.length){ L.push('',LUZ[k]+' *Prioridad '+k.toLowerCase()+'*'); g.forEach(p=>linea(p,uno===null)); } });
   if(!ab.length) L.push('',q==='hoy'?'No hay pendientes para hoy.':'No hay pendientes abiertos.');
   if($('rHechos').checked){ const h=datos.pendientes.filter(p=>p.hecho&&van(p)); if(h.length){ L.push('','✅ *Terminados*'); h.forEach(p=>L.push('• '+p.texto+(p.hechoPor?' ('+p.hechoPor+')':''))); } }
@@ -577,9 +583,17 @@ function armarReporte(){
 }
 function abrirReporte(q){
   const s=$('rQuien'); poner(s,new Option('Todos, por prioridad','todos'),new Option('Todos, por persona','personas'),new Option('Solo lo de hoy y lo atrasado','hoy')); if(EDITA) s.add(new Option('Notas','notas'));
-  [...new Set(datos.pendientes.filter(p=>!p.hecho).map(p=>p.asignado))].filter(Boolean).forEach(n=>s.add(new Option('Solo de '+n,'p:'+n))); if(q==='p:') s.add(new Option('Sin asignar','p:'));
+  [...new Set(datos.pendientes.filter(p=>!p.hecho).flatMap(personasDe))].filter(Boolean).forEach(n=>s.add(new Option('Solo de '+n,'p:'+n))); if(q==='p:') s.add(new Option('Sin asignar','p:'));
   s.value=q; $('rTitulo').value=q==='notas'?'Notas':'Pendientes'; armarReporte(); $('dReporte').showModal();
 }
+// "Evelin y Jair, enlaces" son tres personas. Un nombre corto se junta con el usuario que lo lleva, si solo hay uno.
+function personasDe(p){
+  const v=[]; String(p.asignado||'').split(/\s*[,;\/]\s*|\s+(?:y|e)\s+/i).map(x=>x.trim()).filter(Boolean).forEach(x=>{
+    const k=x.toLowerCase(), u=datos.equipo.find(n=>n.toLowerCase()===k), c=datos.equipo.filter(n=>k.split(/\s+/).every(w=>n.toLowerCase().split(/\s+/).includes(w)));
+    const n=u||(c.length===1?c[0]:x.charAt(0).toUpperCase()+x.slice(1)); if(!v.some(y=>y.toLowerCase()===n.toLowerCase())) v.push(n); });
+  return v.length?v:[''];
+}
+const juntar = v => v.filter(Boolean).join(', ').replace(/, ([^,]*)$/,' y $1');
 function calendario(){
   const c=el('div','cal'), izq=el('div'), cab=el('div','mes'), seg=el('div','seg'), hoy=iso(new Date());
   let titulo=mes.toLocaleDateString('es-MX',{month:'long',year:'numeric'});
@@ -633,9 +647,10 @@ function pintar(){
     if(hechos.length){ L.append(el('h2','','Terminados')); hechos.slice(0,15).forEach(p=>L.append(filaPend(p))); }
   } else if(vista===2){
     const g=el('div','personas');
-    [...new Set([...datos.equipo,...abiertos.map(p=>p.asignado)])].filter(Boolean).concat('').forEach(n=>{
-      const suyos=abiertos.filter(p=>p.asignado===n); if(!n&&!suyos.length) return;
-      const s=el('section'); s.dataset.persona=n; { const h=el('h2'); h.append(el('span','',(n||'Sin asignar')+' ('+suyos.length+')')); if(suyos.length){ const b=botonWa('',()=>abrirReporte('p:'+n)); b.setAttribute('aria-label','Reporte para WhatsApp de '+(n||'lo que no está asignado')); h.append(b); } s.append(h); } suyos.forEach(p=>s.append(filaPend(p)));
+    const quienes=[...new Set([...datos.equipo,...abiertos.flatMap(personasDe)])].filter(Boolean), cuantos=n=>abiertos.filter(p=>personasDe(p).includes(n)).length;
+    quienes.sort((a,b)=>!cuantos(a)-!cuantos(b)).concat('').forEach(n=>{
+      const suyos=abiertos.filter(p=>personasDe(p).includes(n)); if(!n&&!suyos.length) return;
+      const s=el('section'); s.dataset.persona=n; { const h=el('h2'); h.append(el('span','',(n||'Sin asignar')+' ('+suyos.length+')')); if(suyos.length){ const b=botonWa('',()=>abrirReporte('p:'+n)); b.setAttribute('aria-label','Reporte para WhatsApp de '+(n||'lo que no está asignado')); h.append(b); } s.append(h); } suyos.forEach(p=>{ const f=filaPend(p), o=personasDe(p).filter(x=>x!==n); if(o.length) f.querySelector('.txt').append(el('small','','Junto con '+juntar(o))); s.append(f); });
       if(!suyos.length) s.append(el('div','','Sin pendientes')); g.append(s);
     }); L.append(g);
   } else { L.append(calendario()); lineaAhora(); }

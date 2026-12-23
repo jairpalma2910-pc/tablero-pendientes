@@ -401,12 +401,13 @@ async function elegido(s){
 }
 function pedirPersona(){ return new Promise(ok=>{ const d=$('dPersona'); $('perNombre').value=''; d.returnValue=''; d.onclose=()=>ok(d.returnValue==='ok'?$('perNombre').value.trim().replace(/\s+/g,' '):''); d.showModal(); $('perNombre').focus(); }); }
 function mini(t,f,c){ const b=el('button','mini'+(c?' '+c:''),t); b.onclick=f; return b; }
+async function pasar(b,tipo,d,quitar,id,aviso){ b.disabled=true; b.textContent='Pasando…'; if(await mandar(tipo,d)&&await mandar(quitar,{id})) avisar(aviso); else pintar(); }
 function filaNota(n){
   const f=el('div','fila'); f.dataset.id=n.id;
   const t=el('div','txt'); t.append(el('span','',n.texto), el('small','',[n.autor,new Date(n.fecha).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})].filter(Boolean).join(' · ')));
   if(EDITA) f.append(asa(f));
   f.append(el('div','num',n.num+'.'),t,
-    mini('Pasar a pendiente',async()=>{ if(await mandar('pendiente',{texto:n.texto,asignado:''})) mandar('archivarNota',{id:n.id}); }),
+    mini('Pasar a pendiente',e=>pasar(e.target,'pendiente',{texto:n.texto,asignado:''},'archivarNota',n.id,'Listo, ya está en Pendientes.')),
     mini('Archivar',()=>mandar('archivarNota',{id:n.id})));
   return f;
 }
@@ -425,6 +426,8 @@ function filaPend(p){
   if(EDITA){ const q=el('select'); q.setAttribute('aria-label','Prioridad'); PRIOS.forEach(x=>q.add(new Option(x,x))); q.value=p.prioridad||'Media'; q.onchange=()=>{ q.blur(); mandar('prioridad',{id:p.id,prioridad:q.value}); }; m.append(q); }
   if(EDITA&&!p.hecho) f.append(asa(f));
   f.append(c,el('div','num',p.num+'.'),t,m,s);
+  // La nota conserva quién y para cuándo dentro del texto.
+  if(!p.hecho&&vista===1) f.append(mini('Pasar a nota',e=>{ const x=[p.asignado,p.para?'para '+corta(p.para).replace(/^hoy$/,aFecha(p.para).toLocaleDateString('es-MX',{day:'numeric',month:'short'})):''].filter(Boolean).join(', '); pasar(e.target,'nota',{texto:p.texto+(x?' ('+x+')':'')},'archivarPendiente',p.id,'Listo, ya está en Notas.'); }));
   if(p.hecho) f.append(mini('Archivar',()=>mandar('archivarPendiente',{id:p.id})));
   return f;
 }

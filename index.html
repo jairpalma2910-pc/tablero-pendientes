@@ -96,6 +96,16 @@ dialog{max-height:92vh;overflow:auto}
 .marca-aqui{height:6px;margin:-8px 0 2px;border-radius:3px;background:var(--oro)}
 .arrastra,.arrastra *{cursor:grabbing!important;-webkit-user-select:none;user-select:none}
 .tv .asa,.dia .asa{display:none}
+.barra{display:flex;justify-content:flex-end;margin:0 0 14px}
+.wa{display:inline-flex;align-items:center;gap:9px;background:#177a45;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:700;font-size:17px;text-decoration:none;justify-content:center}
+.wa svg{width:22px;height:22px;fill:currentColor;flex:none}
+.personas h2{display:flex;align-items:center;gap:10px}.personas h2 span{flex:1;min-width:0}
+.personas h2 .wa{padding:6px 9px}
+.tv .barra,.tv .personas h2 .wa{display:none}
+#dReporte{width:620px}#dReporte label{flex-direction:column;align-items:stretch;gap:5px;margin:0 0 12px}
+#dReporte .fijo{flex-direction:row;align-items:center;gap:10px;justify-content:flex-start}
+#dReporte .fijo input{width:24px;height:24px;flex:none}
+#rTexto{width:100%;height:300px;font:16px/1.45 Arial,sans-serif;background:var(--fondo);color:inherit;border:1px solid var(--linea);border-radius:10px;padding:12px;resize:vertical}
 .vacio{color:var(--suave);font-size:22px;padding:36px 0}
 .guinda{--c:var(--marca)}.azul{--c:#2563a8}.morado{--c:#6b3fa0}.turquesa{--c:#0f766e}.naranja{--c:#b4530a}
 .cal{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:28px;align-items:start}
@@ -240,6 +250,13 @@ footer{padding:10px 16px}form.pie{flex-wrap:wrap;gap:8px}#entrada{flex-basis:100
   <div class="dos"><label>Empieza<input type="time" id="eHora"></label><label>Termina<input type="time" id="eFin"></label></div>
   <div id="eColores" class="colores" role="group" aria-label="Color"></div>
   <div class="pies"><button type="button" class="mini" id="eQuitar" style="margin-right:auto">Quitar</button><button type="button" class="mini" id="eNo">Cancelar</button><button class="pri">Guardar</button></div></form></dialog>
+<dialog id="dReporte"><h2>Reporte para WhatsApp</h2>
+  <label>Título<input type="text" id="rTitulo" maxlength="100"></label>
+  <label>Qué incluir<select id="rQuien"></select></label>
+  <label class="fijo"><input type="checkbox" id="rHechos">Agregar los terminados</label>
+  <label class="fijo"><input type="checkbox" id="rEventos">Agregar los eventos de las próximas dos semanas</label>
+  <textarea id="rTexto" aria-label="Texto del reporte"></textarea>
+  <div class="pies"><button type="button" class="mini" id="rCerrar" style="margin-right:auto">Cerrar</button><button type="button" class="mini" id="rCopiar">Copiar</button><a class="wa" id="rEnviar" target="_blank" rel="noopener" href="https://wa.me/">Abrir WhatsApp</a></div></dialog>
 <dialog id="dPersona"><form method="dialog"><h2>¿Quién lo va a hacer?</h2><input type="text" id="perNombre" maxlength="60" autocomplete="off" placeholder="Nombre de la persona" aria-label="Nombre de la persona" required><div class="pies"><button type="button" class="mini" id="perNo">Cancelar</button><button class="pri" value="ok">Listo</button></div></form></dialog>
 <dialog id="dUsuarios"><h2>Usuarios</h2><div id="listaU"></div>
   <form id="fNuevo"><h3>Agregar usuario</h3>
@@ -536,6 +553,30 @@ function asentar(f,m){
   datos.pendientes.forEach(x=>{ if(!x.hecho) x.orden=d.ids.indexOf(x.id)+1; }); if(d.prioridad) p.prioridad=d.prioridad; if(d.asignado!==undefined) p.asignado=d.asignado;
   pintar(); if(d.prioridad) avisar('Prioridad '+d.prioridad.toLowerCase()+': '+p.texto); mandar('acomodar',d);
 }
+const GLOBO='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.5 3 2 6.8 2 11.5c0 2.3 1.1 4.4 2.9 5.9L4 21l4.3-1.7c1.2.4 2.4.6 3.7.6 5.5 0 10-3.8 10-8.4S17.5 3 12 3zM7.5 13a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8zm4.5 0a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8zm4.5 0a1.4 1.4 0 110-2.8 1.4 1.4 0 010 2.8z"/></svg>';
+function botonWa(txt,f){ const b=el('button','wa'); b.type='button'; b.innerHTML=GLOBO; if(txt) b.append(txt); b.onclick=f; return b; }
+// Reporte en el formato de WhatsApp: *negritas* y semáforo con emojis.
+const LUZ={Alta:'🔴',Media:'🟡',Baja:'🟢'};
+function armarReporte(){
+  const q=$('rQuien').value, hoy=iso(new Date()), dm=k=>aFecha(k).toLocaleDateString('es-MX',{weekday:'short',day:'numeric',month:'short'}).replace(/\./g,''), L=[];
+  const fecha=new Date().toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  L.push('*'+($('rTitulo').value.trim()||'Pendientes')+'*',fecha.charAt(0).toUpperCase()+fecha.slice(1));
+  if(q==='notas'){ L.push(''); [...datos.notas].sort((a,b)=>(a.orden||1e9)-(b.orden||1e9)||a.num-b.num).forEach((n,i)=>L.push((i+1)+'. '+n.texto)); if(!datos.notas.length) L.push('No hay notas.'); $('rTexto').value=L.join('\n'); return; }
+  const uno=q.slice(0,2)==='p:'?q.slice(2):null, van=p=>uno===null||p.asignado===uno, ab=datos.pendientes.filter(p=>!p.hecho&&van(p)&&(q!=='hoy'||(p.para&&p.para<=hoy))).sort(porFecha);
+  let n=0; const linea=(p,quien)=>{ const x=[]; if(quien&&p.asignado) x.push('👤 '+p.asignado); if(p.para) x.push(p.para<hoy?'⚠️ Atrasado, era para '+dm(p.para):'📅 '+(p.para===hoy?'Hoy, ':'')+dm(p.para)); L.push((++n)+'. '+(q==='personas'?LUZ[p.prioridad||'Media']+' ':'')+p.texto); if(x.length) L.push('    '+x.join('  ')); };
+  if(uno!==null) L.push('👤 '+(uno||'Sin asignar'));
+  if(q==='personas') [...new Set(ab.map(p=>p.asignado))].sort((a,b)=>!a-!b||a.localeCompare(b)).forEach(k=>{ L.push('','👤 *'+(k||'Sin asignar')+'*'); ab.filter(p=>p.asignado===k).forEach(p=>linea(p,false)); });
+  else PRIOS.forEach(k=>{ const g=ab.filter(p=>(p.prioridad||'Media')===k); if(g.length){ L.push('',LUZ[k]+' *Prioridad '+k.toLowerCase()+'*'); g.forEach(p=>linea(p,uno===null)); } });
+  if(!ab.length) L.push('',q==='hoy'?'No hay pendientes para hoy.':'No hay pendientes abiertos.');
+  if($('rHechos').checked){ const h=datos.pendientes.filter(p=>p.hecho&&van(p)); if(h.length){ L.push('','✅ *Terminados*'); h.forEach(p=>L.push('• '+p.texto+(p.hechoPor?' ('+p.hechoPor+')':''))); } }
+  if($('rEventos').checked){ const f=iso(mas(new Date(),14)), e=datos.eventos.filter(x=>x.fecha>=hoy&&x.fecha<=f).sort((a,b)=>a.fecha.localeCompare(b.fecha)||porHora(a,b)); if(e.length){ L.push('','📅 *Próximos eventos*'); e.forEach(x=>L.push('• '+dm(x.fecha)+(x.hora?', '+horario(x):'')+': '+x.texto)); } }
+  $('rTexto').value=L.join('\n');
+}
+function abrirReporte(q){
+  const s=$('rQuien'); poner(s,new Option('Todos, por prioridad','todos'),new Option('Todos, por persona','personas'),new Option('Solo lo de hoy y lo atrasado','hoy')); if(EDITA) s.add(new Option('Notas','notas'));
+  [...new Set(datos.pendientes.filter(p=>!p.hecho).map(p=>p.asignado))].filter(Boolean).forEach(n=>s.add(new Option('Solo de '+n,'p:'+n))); if(q==='p:') s.add(new Option('Sin asignar','p:'));
+  s.value=q; $('rTitulo').value=q==='notas'?'Notas':'Pendientes'; armarReporte(); $('dReporte').showModal();
+}
 function calendario(){
   const c=el('div','cal'), izq=el('div'), cab=el('div','mes'), seg=el('div','seg'), hoy=iso(new Date());
   let titulo=mes.toLocaleDateString('es-MX',{month:'long',year:'numeric'});
@@ -580,6 +621,7 @@ function pintar(){
   poner($('nav'),...VISTAS.map((v,i)=>{ const b=el('button',i===vista?'on':'',v+(cuenta[i]?' ('+cuenta[i]+')':'')); b.onclick=()=>ir(i); b.hidden=!i&&!EDITA; return b; }));
   if(document.body.classList.contains('tv')){ const b=el('button','der','Salir de modo tele'); b.onclick=()=>modoTele(false); $('nav').append(b); }
   L.textContent=''; L.classList.toggle('entra',entrar); entrar=!cargado;
+  if(cargado&&vista<3){ const b=el('div','barra'); b.append(botonWa('Reporte para WhatsApp',()=>abrirReporte(['notas','todos','personas'][vista]))); L.append(b); }
   if(!cargado) L.append(el('div','vacio','Cargando…'));
   else if(vista===0){ [...datos.notas].sort((a,b)=>(a.orden||1e9)-(b.orden||1e9)||a.num-b.num).forEach(n=>L.append(filaNota(n))); if(!datos.notas.length) L.append(el('div','vacio','No hay notas. Escribe la primera abajo.')); }
   else if(vista===1){
@@ -590,7 +632,7 @@ function pintar(){
     const g=el('div','personas');
     [...new Set([...datos.equipo,...abiertos.map(p=>p.asignado)])].filter(Boolean).concat('').forEach(n=>{
       const suyos=abiertos.filter(p=>p.asignado===n); if(!n&&!suyos.length) return;
-      const s=el('section'); s.dataset.persona=n; s.append(el('h2','',(n||'Sin asignar')+' ('+suyos.length+')')); suyos.forEach(p=>s.append(filaPend(p)));
+      const s=el('section'); s.dataset.persona=n; { const h=el('h2'); h.append(el('span','',(n||'Sin asignar')+' ('+suyos.length+')')); if(suyos.length){ const b=botonWa('',()=>abrirReporte('p:'+n)); b.setAttribute('aria-label','Reporte para WhatsApp de '+(n||'lo que no está asignado')); h.append(b); } s.append(h); } suyos.forEach(p=>s.append(filaPend(p)));
       if(!suyos.length) s.append(el('div','','Sin pendientes')); g.append(s);
     }); L.append(g);
   } else { L.append(calendario()); lineaAhora(); }
@@ -654,6 +696,11 @@ $('entrada').onfocus=()=>{ $('forma').classList.add('abierto'); document.querySe
 $('lista').addEventListener('click',()=>{ if(!$('entrada').value) $('forma').classList.remove('abierto'); });
 $('mas').onclick=()=>document.querySelector('footer').classList.toggle('mas');
 $('para').onchange=async()=>{ const n=await elegido($('para')); if(n!==null) opciones($('para'),n); };
+['rQuien','rHechos','rEventos'].forEach(k=>$(k).onchange=()=>{ if(k==='rQuien'&&/^(Notas|Pendientes)$/.test($('rTitulo').value)) $('rTitulo').value=$('rQuien').value==='notas'?'Notas':'Pendientes'; armarReporte(); });
+$('rTitulo').oninput=armarReporte;
+$('rCopiar').onclick=async()=>{ const t=$('rTexto'); let ok=false; try { await navigator.clipboard.writeText(t.value); ok=true; } catch(e){ t.select(); ok=document.execCommand('copy'); } avisar(ok?'Copiado. Pégalo en WhatsApp.':'No pude copiarlo. Selecciona el texto y cópialo.',!ok); };
+$('rEnviar').onclick=()=>{ $('rEnviar').href='https://wa.me/?text='+encodeURIComponent($('rTexto').value); };
+$('rCerrar').onclick=()=>$('dReporte').close();
 $('perNo').onclick=()=>$('dPersona').close('');
 $('tipo').onchange=e=>modo(e.target.value);
 $('tele').onclick=()=>modoTele(true);
@@ -685,7 +732,7 @@ $('forma').onsubmit=async e=>{
 document.addEventListener('keydown',e=>{
   if(!sesion||document.querySelector('dialog[open]')) return;
   if(e.key==='Escape'){ document.activeElement.blur(); return; }
-  if(e.ctrlKey||e.metaKey||e.altKey||e.target.matches('input,select')) return;
+  if(e.ctrlKey||e.metaKey||e.altKey||e.target.matches('input,select,textarea')) return;
   const k=e.key.toLowerCase(), i='npe'.indexOf(k);
   if(k==='arrowright') ir(vista+1); else if(k==='arrowleft') ir(vista-1);
   else if(/^[1-4]$/.test(k)) ir(k-1);

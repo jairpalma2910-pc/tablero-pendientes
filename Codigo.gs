@@ -23,8 +23,8 @@ function configurar() {
   hoja_('Sesiones').hideSheet();
 }
 
-// Accesos: editor (ve y cambia todo), equipo (marca lo que ya hizo), ver (solo mira).
-const ACCESOS = ['editor', 'equipo', 'ver'];
+// Accesos: editor (ve y cambia todo), equipo (marca lo que ya hizo), ver (solo mira), tele (pantalla que copia lo que los demás muevan).
+const ACCESOS = ['editor', 'equipo', 'ver', 'tele'];
 
 function doGet() {
   return ContentService.createTextOutput('El tablero está funcionando.');
@@ -217,7 +217,7 @@ const PARTES = {
       return { id: String(f[0]), fecha: dia_(f[1], 'yyyy-MM-dd'), hora: dia_(f[2], 'HH:mm'), texto: String(f[3]), autor: String(f[4]), fin: dia_(f[6], 'HH:mm'), color: color_(f[7]) };
     }); },
   ajustes: ajustes_,
-  equipo: function () { return filas_('Usuarios').filter(function (f) { return f[2] !== 'ver'; }).map(function (f) { return String(f[1]); }); }
+  equipo: function () { return filas_('Usuarios').filter(function (f) { return f[2] !== 'ver' && f[2] !== 'tele'; }).map(function (f) { return String(f[1]); }); }
 };
 
 // Copia en memoria para responder rápido. Dura 20 segundos por si alguien edita la hoja a mano.
@@ -231,7 +231,7 @@ function guardarCopia_(c) {
 }
 
 function vista_(c, yo) {
-  return { yo: { nombre: yo.nombre, rol: yo.rol }, notas: yo.rol === 'editor' ? c.notas : [], pendientes: c.pendientes, eventos: c.eventos, ajustes: c.ajustes, equipo: c.equipo };
+  return { yo: { nombre: yo.nombre, rol: yo.rol }, notas: yo.rol === 'editor' || yo.rol === 'tele' ? c.notas : [], pendientes: c.pendientes, eventos: c.eventos, ajustes: c.ajustes, equipo: c.equipo };
 }
 
 function leer_(yo) {

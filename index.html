@@ -228,6 +228,7 @@ footer{padding:10px 16px}form.pie{flex-wrap:wrap;gap:8px}#entrada{flex-basis:100
   <div class="dos"><label>Empieza<input type="time" id="eHora"></label><label>Termina<input type="time" id="eFin"></label></div>
   <div id="eColores" class="colores" role="group" aria-label="Color"></div>
   <div class="pies"><button type="button" class="mini" id="eQuitar" style="margin-right:auto">Quitar</button><button type="button" class="mini" id="eNo">Cancelar</button><button class="pri">Guardar</button></div></form></dialog>
+<dialog id="dPersona"><form method="dialog"><h2>¿Quién lo va a hacer?</h2><input type="text" id="perNombre" maxlength="60" autocomplete="off" placeholder="Nombre de la persona" aria-label="Nombre de la persona" required><div class="pies"><button type="button" class="mini" id="perNo">Cancelar</button><button class="pri" value="ok">Listo</button></div></form></dialog>
 <dialog id="dUsuarios"><h2>Usuarios</h2><div id="listaU"></div>
   <form id="fNuevo"><h3>Agregar usuario</h3>
   <label>Nombre<input type="text" id="uNombre" maxlength="60" autocomplete="off" required></label>
@@ -353,11 +354,21 @@ function zoom(){ const tv=document.body.classList.contains('tv')&&innerWidth>100
 let tAncho; addEventListener('resize',()=>{ zoom(); clearTimeout(tAncho); if(vista===3&&!document.activeElement.matches('input')) tAncho=setTimeout(pintar,250); });
 
 function el(tag,cls,txt){ const e=document.createElement(tag); if(cls)e.className=cls; if(txt!=null)e.textContent=txt; return e; }
+// Se puede asignar a cualquiera: usuarios, nombres ya usados o uno nuevo escrito a mano.
+const OTRA='__otra__';
+function nombres(){ const v=new Map(); [...datos.equipo,...datos.pendientes.map(p=>p.asignado)].forEach(n=>{ if(n&&!v.has(n.toLowerCase())) v.set(n.toLowerCase(),n); }); return [...v.values()]; }
 function opciones(s,valor){
   poner(s,new Option('Sin asignar',''));
-  const l=[...datos.equipo]; if(valor && !l.includes(valor)) l.push(valor);
-  l.forEach(n=>s.add(new Option(n,n))); s.value=valor||'';
+  const l=nombres(); if(valor && !l.includes(valor)) l.push(valor);
+  l.forEach(n=>s.add(new Option(n,n))); s.add(new Option('Otra persona…',OTRA)); s.value=valor||''; s.dataset.antes=s.value;
 }
+async function elegido(s){
+  if(s.value!==OTRA){ s.dataset.antes=s.value; return s.value; }
+  s.value=s.dataset.antes||''; s.blur();
+  const n=await pedirPersona(); if(!n) return null;
+  return nombres().find(x=>x.toLowerCase()===n.toLowerCase())||n;
+}
+function pedirPersona(){ return new Promise(ok=>{ const d=$('dPersona'); $('perNombre').value=''; d.returnValue=''; d.onclose=()=>ok(d.returnValue==='ok'?$('perNombre').value.trim().replace(/\s+/g,' '):''); d.showModal(); $('perNombre').focus(); }); }
 function mini(t,f,c){ const b=el('button','mini'+(c?' '+c:''),t); b.onclick=f; return b; }
 function filaNota(n){
   const f=el('div','fila'); f.dataset.id=n.id;
@@ -377,7 +388,7 @@ function filaPend(p){
     if(vista!==2) t.append(el('small',vista===3||!EDITA?'':'solotv',p.asignado?'Lo hace '+p.asignado:'Sin asignar'));
     if(p.para){ const tarde=p.para<iso(new Date()); t.append(el('small',tarde?'tarde':'',(tarde?'Atrasado, era para ':'Para ')+corta(p.para))); }
   }
-  const s=el('select'); s.setAttribute('aria-label','Asignado a'); opciones(s,p.asignado); s.onchange=()=>{ s.blur(); mandar('asignar',{id:p.id,asignado:s.value}); };
+  const s=el('select'); s.setAttribute('aria-label','Asignado a'); opciones(s,p.asignado); s.onchange=async()=>{ s.blur(); const n=await elegido(s); if(n!==null&&n!==p.asignado) mandar('asignar',{id:p.id,asignado:n}); };
   const m=el('span','sema',p.prioridad||'Media');
   if(EDITA){ const q=el('select'); q.setAttribute('aria-label','Prioridad'); PRIOS.forEach(x=>q.add(new Option(x,x))); q.value=p.prioridad||'Media'; q.onchange=()=>{ q.blur(); mandar('prioridad',{id:p.id,prioridad:q.value}); }; m.append(q); }
   f.append(c,el('div','num',p.num+'.'),t,m,s);
@@ -592,6 +603,8 @@ function ponerPrio(x){ prioridad=x; [...$('prio').children].forEach(b=>{ const o
 $('entrada').onfocus=()=>{ $('forma').classList.add('abierto'); document.querySelector('footer').classList.remove('mas'); };
 $('lista').addEventListener('click',()=>{ if(!$('entrada').value) $('forma').classList.remove('abierto'); });
 $('mas').onclick=()=>document.querySelector('footer').classList.toggle('mas');
+$('para').onchange=async()=>{ const n=await elegido($('para')); if(n!==null) opciones($('para'),n); };
+$('perNo').onclick=()=>$('dPersona').close('');
 $('tipo').onchange=e=>modo(e.target.value);
 $('tele').onclick=()=>modoTele(true);
 $('alatele').onclick=async()=>{ if(await mandar('ajustes',{vista:vista+'-'+Date.now()})) avisar('Listo, la tele cambia a '+VISTAS[vista]); };
@@ -609,12 +622,14 @@ $('aLogo').onchange=e=>{
 $('forma').onsubmit=async e=>{
   e.preventDefault();
   const original=$('entrada').value; let t=original.trim().replace(/^\d+[.)]\s+/,''), tipo=$('tipo').value, para=$('para').value;
-  if(tipo==='pendiente') [...datos.equipo].sort((a,b)=>b.length-a.length).some(n=>{ const i=t.toLowerCase().indexOf('@'+n.toLowerCase()); if(i<0) return false; para=n; t=(t.slice(0,i)+t.slice(i+n.length+1)).replace(/\s+/g,' ').trim(); return true; });
+  if(tipo==='pendiente') { let hallado=nombres().sort((a,b)=>b.length-a.length).some(n=>{ const i=t.toLowerCase().indexOf('@'+n.toLowerCase()); if(i<0) return false; para=n; t=(t.slice(0,i)+t.slice(i+n.length+1)).replace(/\s+/g,' ').trim(); return true; });
+    // Un @nombre que no está en la lista también vale.
+    if(!hallado){ const m=/(^|\s)@([\p{L}\p{N}._-]+)/u.exec(t); if(m){ para=m[2]; t=t.replace(m[0],' ').replace(/\s+/g,' ').trim(); } } }
   if(!t) return;
   const d={texto:t,asignado:para,para:$('cuando').value,prioridad,hora:$('horaEv').value,fin:$('horaFin').value,color:$('colores').dataset.color};
   if(tipo==='evento'&&d.fin&&(!d.hora||d.fin<=d.hora)){ avisar('La hora en que termina debe ser después de la hora en que empieza.',true); return; }
   $('entrada').value='';
-  if(await mandar(tipo,d)){ ponerPrio('Media'); $('forma').classList.remove('abierto'); if(innerWidth<=700) $('entrada').blur(); $('horaEv').value=$('horaFin').value=''; if(tipo==='pendiente') $('cuando').value=''; if(tipo==='evento'){ dia=d.para; const f=aFecha(dia); mes=new Date(f.getFullYear(),f.getMonth(),1); pintar(); } }
+  if(await mandar(tipo,d)){ ponerPrio('Media'); opciones($('para'),''); $('forma').classList.remove('abierto'); if(innerWidth<=700) $('entrada').blur(); $('horaEv').value=$('horaFin').value=''; if(tipo==='pendiente') $('cuando').value=''; if(tipo==='evento'){ dia=d.para; const f=aFecha(dia); mes=new Date(f.getFullYear(),f.getMonth(),1); pintar(); } }
   else if(!$('entrada').value) $('entrada').value=original;
 };
 document.addEventListener('keydown',e=>{

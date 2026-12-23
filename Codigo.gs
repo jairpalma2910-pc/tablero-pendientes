@@ -1,3 +1,4 @@
+/** @OnlyCurrentDoc */
 // Tablero de pendientes: servidor. La base de datos es esta misma hoja de cálculo.
 const HOJAS = {
   Notas: ['ID', 'Numero', 'Nota', 'Autor', 'Fecha', 'Estado'],

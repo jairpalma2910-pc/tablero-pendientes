@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
 <title>Notas y pendientes</title>
 <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;700&family=Montserrat:wght@400;600;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -247,7 +248,7 @@ footer{padding:10px 16px}form.pie{flex-wrap:wrap;gap:8px}#entrada{flex-basis:100
 <script>
 const $ = id => document.getElementById(id);
 // Dirección de la aplicación en Google. Vacía, la página funciona como prueba, con datos de ejemplo.
-const API = '';
+const API = 'https://script.google.com/macros/s/AKfycbwmNd-kk3F5We1s-jfs_s8hTdPHs2DhF0tK65O5CNE-MyUIdbQu5Nbxj3hCX4zJdlE/exec';
 const PRUEBA = (/rol=(editor|equipo|ver)/.exec(location.search)||[])[1];
 let ROL = 'editor', EDITA = true;
 const VISTAS = ['Notas','Pendientes','Quién lo hace','Calendario'];

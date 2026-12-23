@@ -114,6 +114,10 @@ dialog{max-height:92vh;overflow:auto}
 #dReporte .fijo{flex-direction:row;align-items:center;gap:10px;justify-content:flex-start}
 #dReporte .fijo input{width:24px;height:24px;flex:none}
 #rTexto{width:100%;height:300px;font:16px/1.45 Arial,sans-serif;background:var(--fondo);color:inherit;border:1px solid var(--linea);border-radius:10px;padding:12px;resize:vertical}
+.fila[data-id^=tmp]{pointer-events:none}
+#controles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+#controles button{min-height:62px;border:1px solid var(--linea);border-radius:12px;background:var(--fondo);font-weight:600;padding:8px}
+#controles button.on{background:var(--marca);border-color:var(--marca);color:#fff}
 .vacio{color:var(--suave);font-size:22px;padding:36px 0}
 .guinda{--c:var(--marca)}.azul{--c:#2563a8}.morado{--c:#6b3fa0}.turquesa{--c:#0f766e}.naranja{--c:#b4530a}
 .cal{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:28px;align-items:start}
@@ -249,7 +253,7 @@ footer{padding:10px 16px}form.pie{flex-wrap:wrap;gap:8px}#entrada{flex-basis:100
     <button type="button" id="mas" class="mini">Más</button>
   </form>
   <div class="ayuda"><span class="teclas">1 notas · 2 pendientes · 3 quién lo hace · 4 calendario · N, P, E escribir · ↑ ↓ y Enter para marcar hecho</span>
-  <span><button id="alatele">Mostrar esta vista en la tele</button><button id="tele">Modo tele</button><button id="usuarios">Usuarios</button><button id="ajustar">Apariencia</button><button id="salir">Cerrar sesión</button></span></div>
+  <span><button id="alatele">Control de la tele</button><button id="tele">Modo tele</button><button id="usuarios">Usuarios</button><button id="ajustar">Apariencia</button><button id="salir">Cerrar sesión</button></span></div>
 </footer>
 <div id="aviso" role="status"></div>
 <dialog id="dEvento"><form id="fEvento"><h2>Editar evento</h2>
@@ -265,6 +269,13 @@ footer{padding:10px 16px}form.pie{flex-wrap:wrap;gap:8px}#entrada{flex-basis:100
   <label class="fijo"><input type="checkbox" id="rEventos">Agregar los eventos de las próximas dos semanas</label>
   <textarea id="rTexto" aria-label="Texto del reporte"></textarea>
   <div class="pies"><button type="button" class="mini" id="rCerrar" style="margin-right:auto">Cerrar</button><button type="button" class="mini" id="rCopiar">Copiar</button><a class="wa" id="rEnviar" target="_blank" rel="noopener" href="https://wa.me/">Abrir WhatsApp</a></div></dialog>
+<dialog id="dTele"><h2>Control de la tele</h2><div id="controles">
+  <button type="button" data-o="1">Pendientes</button><button type="button" data-o="2">Quién lo hace</button>
+  <button type="button" data-o="3-mes">Calendario: mes</button><button type="button" data-o="3-semana">Calendario: semana</button>
+  <button type="button" data-o="3-agenda">Calendario: agenda</button><button type="button" data-o="1-auto">Que cambie sola</button>
+  <button type="button" data-o="1-arriba">Subir ▲</button><button type="button" data-o="1-abajo">Bajar ▼</button></div>
+  <small>La tele debe estar en Modo tele. Tarda unos segundos en cambiar.</small>
+  <div class="pies"><button type="button" class="pri" id="tCerrar">Cerrar</button></div></dialog>
 <dialog id="dPersona"><form method="dialog"><h2>¿Quién lo va a hacer?</h2><input type="text" id="perNombre" maxlength="60" autocomplete="off" placeholder="Ej.: Evelin y Jair" aria-label="Nombre de la persona" required><div class="pies"><button type="button" class="mini" id="perNo">Cancelar</button><button class="pri" value="ok">Listo</button></div></form></dialog>
 <dialog id="dUsuarios"><h2>Usuarios</h2><div id="listaU"></div>
   <form id="fNuevo"><h3>Agregar usuario</h3>
@@ -295,7 +306,7 @@ const BASE = {fondo:'#fafafa',color:'#911631',letra:'Montserrat',tamano:'100',ci
 const dos = n => String(n).padStart(2,'0'), iso = d => d.getFullYear()+'-'+dos(d.getMonth()+1)+'-'+dos(d.getDate());
 const aFecha = s => { const p=s.split('-'); return new Date(+p[0],p[1]-1,+p[2]); };
 const corta = s => s===iso(new Date()) ? 'hoy' : aFecha(s).toLocaleDateString('es-MX',{weekday:'short',day:'numeric',month:'short'});
-let datos = {notas:[],pendientes:[],eventos:[],equipo:[],ajustes:{}}, vista = 1, sel = -1, cargado = false, ocupado = 0, version = 0, recien = new Set(), nuevos = new Set(), prioridad = 'Media', tocado = 0, tSondeo;
+let datos = {notas:[],pendientes:[],eventos:[],equipo:[],ajustes:{}}, vista = 1, sel = -1, cargado = false, ocupado = 0, version = 0, recien = new Set(), nuevos = new Set(), callados = new Set(), ultimo = Date.now(), prioridad = 'Media', tocado = 0, tSondeo;
 let dia = iso(new Date()), mes = new Date(new Date().getFullYear(),new Date().getMonth(),1), vistaTele = null, avisados = new Set(), entrar = true;
 const guarda = (k,v) => { try { localStorage.setItem(k,v); } catch(e){} };
 const lee = k => { try { return localStorage.getItem(k) || ''; } catch(e){ return ''; } };
@@ -342,21 +353,56 @@ function recibir(n){
   if(n.yo){ yo=n.yo.nombre; if(n.yo.rol!==ROL||!cargado) aplicarRol(n.yo.rol); }
   if(cargado) n.pendientes.forEach(p=>{
     const antes = datos.pendientes.find(x=>x.id===p.id);
-    if(!antes && !p.hecho){ nuevos.add(p.id); avisar('Nuevo pendiente'+(p.asignado?' para '+p.asignado:'')+': '+p.texto); setTimeout(()=>nuevos.delete(p.id),4000); }
+    if(!antes && !p.hecho && !callados.has(p.id)){ nuevos.add(p.id); avisar('Nuevo pendiente'+(p.asignado?' para '+p.asignado:'')+': '+p.texto); setTimeout(()=>nuevos.delete(p.id),4000); }
     if(p.hecho && antes && !antes.hecho){ recien.add(p.id); avisar((p.hechoPor||'Alguien')+' terminó: '+p.texto); setTimeout(()=>{recien.delete(p.id);pintar();},3600); }
   });
   const cambio = !cargado || JSON.stringify(n)!==JSON.stringify(datos), aj = !cargado || JSON.stringify(n.ajustes)!==JSON.stringify(datos.ajustes);
+  if(cambio) ultimo=Date.now();
   datos=n; cargado=true;
   if(aj) apariencia();
   const v=n.ajustes.vista||'';
-  if(vistaTele!==null && v!==vistaTele && document.body.classList.contains('tv')){ vistaTele=v; ir(+v[0]); return; }
+  if(document.body.classList.contains('tv') && v && v!==vistaTele){ const inicio=vistaTele===null; vistaTele=v; if(!(inicio&&/abajo|arriba/.test(v))){ obedecer(v); return; } }
   vistaTele=v; if(cambio) pintar();
 }
-async function mandar(tipo,d){
-  ocupado++; version++;
-  try { recibir(await servidor('accion',tipo,{...d,quien:yo})); return true; }
-  catch(e){ avisar('No se guardó: '+(e.message||e),true); return false; }
-  finally { ocupado--; }
+// Órdenes del control: vista, movimiento o cambiar sola cada 30 segundos.
+let tAuto;
+function obedecer(v){
+  const o=v.split('-'), c=o[2]||'';
+  if(c==='abajo'||c==='arriba'){ scrollBy({top:(c==='abajo'?1:-1)*innerHeight*.6,behavior:'smooth'}); pintar(); return; }
+  clearInterval(tAuto); scrollTo(0,0);
+  if(c==='auto') tAuto=setInterval(()=>{ if(document.body.classList.contains('tv')){ scrollTo(0,0); ir(vista===3?1:vista+1); } else clearInterval(tAuto); },30000);
+  if(/^(mes|semana|agenda)$/.test(c)) modoCal=c;
+  if(o[0]==='3'){ const h=new Date(); dia=iso(h); mes=new Date(h.getFullYear(),h.getMonth(),1); }
+  ir(+o[0]||0);
+}
+// El cambio se ve al instante; se guarda por detrás y, si falla, se regresa a como estaba.
+function adelantar(tipo,d){
+  const p=datos.pendientes.find(x=>x.id===d.id), sin=k=>{ datos[k]=datos[k].filter(x=>x.id!==d.id); }, id='tmp'+version, sig=l=>Math.max(0,...l.map(x=>+x.num||0))+1;
+  if(tipo==='hecho'&&p){ p.hecho=d.hecho; p.hechoPor=d.hecho?yo:''; if(d.hecho){ recien.add(p.id); setTimeout(()=>{ recien.delete(p.id); pintar(); },2500); } }
+  else if(tipo==='asignar'&&p) p.asignado=d.asignado;
+  else if(tipo==='prioridad'&&p) p.prioridad=d.prioridad;
+  else if(tipo==='fecha'&&p) p.para=d.para;
+  else if(tipo==='pendiente') datos.pendientes.push({id,num:sig(datos.pendientes),texto:d.texto,asignado:d.asignado||'',autor:yo,hecho:false,hechoPor:'',para:d.para||'',prioridad:d.prioridad||'Media',orden:0});
+  else if(tipo==='nota') datos.notas.push({id,num:sig(datos.notas),texto:d.texto,autor:yo,fecha:new Date().toISOString(),orden:0});
+  else if(tipo==='evento') datos.eventos.push({id,fecha:d.para,hora:d.hora||'',fin:d.fin||'',color:d.color||'guinda',texto:d.texto,autor:yo});
+  else if(tipo==='eventoEditar') Object.assign(datos.eventos.find(x=>x.id===d.id)||{},{fecha:d.para,hora:d.hora,fin:d.fin,color:d.color,texto:d.texto});
+  else if(tipo==='archivarPendiente') sin('pendientes');
+  else if(tipo==='archivarNota') sin('notas');
+  else if(tipo==='archivarEvento') sin('eventos');
+  else if(tipo==='ajustes'){ const v={...d}; delete v.vista; Object.assign(datos.ajustes,v); apariencia(); }
+  else return;
+  pintar();
+}
+// Los cambios se mandan en fila, uno tras otro, para que se guarden en el orden en que se hicieron.
+let fila=Promise.resolve();
+function mandar(tipo,d){
+  ocupado++; version++; adelantar(tipo,d);
+  const turno=fila.then(async()=>{
+    try { const n=await servidor('accion',tipo,{...d,quien:yo}); if(tipo==='pendiente') n.pendientes.forEach(p=>{ if(!datos.pendientes.some(x=>x.id===p.id)&&p.texto===d.texto) callados.add(p.id); }); if(ocupado===1) recibir(n); return true; }
+    catch(e){ avisar('No se guardó: '+(e.message||e),true); return false; }
+    finally { ocupado--; version++; }
+  });
+  fila=turno; turno.then(ok=>{ if(!ok) sondear(); }); return turno;
 }
 async function sondear(){
   // No refresca mientras alguien tiene abierta una lista de asignación.
@@ -366,7 +412,7 @@ async function sondear(){
     try { const n=await servidor('leer'); if(v===version) recibir(n); }
     catch(e){ if(sesion) avisar('Sin conexión. Reintentando…',true); }
   }
-  clearTimeout(tSondeo); tSondeo=setTimeout(sondear, document.hidden?20000:3000);
+  clearTimeout(tSondeo); tSondeo=setTimeout(sondear, document.hidden?20000:Date.now()-ultimo<9e5?1200:3000);
 }
 addEventListener('focusin',e=>{ if(e.target.matches('.fila select')) tocado=Date.now(); });
 // Al volver a la app en el celular se actualiza de inmediato.
@@ -726,7 +772,9 @@ $('rCerrar').onclick=()=>$('dReporte').close();
 $('perNo').onclick=()=>$('dPersona').close('');
 $('tipo').onchange=e=>modo(e.target.value);
 $('tele').onclick=()=>modoTele(true);
-$('alatele').onclick=async()=>{ if(await mandar('ajustes',{vista:vista+'-'+Date.now()})) avisar('Listo, la tele cambia a '+VISTAS[vista]); };
+$('alatele').onclick=()=>$('dTele').showModal();
+$('tCerrar').onclick=()=>$('dTele').close();
+$('controles').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; [...$('controles').querySelectorAll('button')].forEach(x=>x.classList.toggle('on',x===b)); const o=b.dataset.o.split('-'); mandar('ajustes',{vista:o[0]+'-'+Date.now()+'-'+(o[1]||'')}); };
 ['#fafafa','#f7f3ea','#e6eef5','#e8f0e6','#f6e3e6','#1d1518','#14212e'].forEach(c=>{ const b=el('button'); b.type='button'; b.style.background=c; b.setAttribute('aria-label','Fondo '+c); b.onclick=()=>{ $('aFondo').value=c; mandar('ajustes',{fondo:c}); }; $('fondos').append(b); });
 { const i=el('input'); i.type='color'; i.id='aFondo'; i.setAttribute('aria-label','Otro color de fondo'); $('fondos').append(i); }
 $('ajustar').onclick=()=>{ const a=ajustes(); $('aFondo').value=a.fondo; $('aColor').value=a.color; $('aLetra').value=a.letra; $('aTam').value=a.tamano; $('aVel').value=a.velocidad; $('aCinta').checked=a.cinta==='1'; $('dAjustes').showModal(); };
@@ -748,8 +796,8 @@ $('forma').onsubmit=async e=>{
   const d={texto:t,asignado:para,para:$('cuando').value,prioridad,hora:$('horaEv').value,fin:$('horaFin').value,color:$('colores').dataset.color};
   if(tipo==='evento'&&d.fin&&(!d.hora||d.fin<=d.hora)){ avisar('La hora en que termina debe ser después de la hora en que empieza.',true); return; }
   $('entrada').value='';
-  if(await mandar(tipo,d)){ ponerPrio('Media'); opciones($('para'),''); $('forma').classList.remove('abierto'); if(innerWidth<=700) $('entrada').blur(); $('horaEv').value=$('horaFin').value=''; if(tipo==='pendiente') $('cuando').value=''; if(tipo==='evento'){ dia=d.para; const f=aFecha(dia); mes=new Date(f.getFullYear(),f.getMonth(),1); pintar(); } }
-  else if(!$('entrada').value) $('entrada').value=original;
+  const listo=mandar(tipo,d); ponerPrio('Media'); opciones($('para'),''); $('forma').classList.remove('abierto'); if(innerWidth<=700) $('entrada').blur(); $('horaEv').value=$('horaFin').value=''; if(tipo==='pendiente') $('cuando').value=''; if(tipo==='evento'){ dia=d.para; const f=aFecha(dia); mes=new Date(f.getFullYear(),f.getMonth(),1); pintar(); } 
+  if(!await listo&&!$('entrada').value) $('entrada').value=original;
 };
 document.addEventListener('keydown',e=>{
   if(!sesion||document.querySelector('dialog[open]')) return;

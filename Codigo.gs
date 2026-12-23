@@ -182,25 +182,54 @@ function ajustes_() {
   return a;
 }
 
-function leer_(yo) {
-  const rol = yo.rol;
-  return {
-    yo: { nombre: yo.nombre, rol: rol },
-    notas: rol !== 'editor' ? [] : filas_('Notas').filter(function (f) { return f[5] !== 'Archivada'; }).map(function (f) {
+// Cada parte del tablero se lee por separado, para releer solo lo que cambió.
+const PARTES = {
+  notas: function () { return filas_('Notas').filter(function (f) { return f[5] !== 'Archivada'; }).map(function (f) {
       return { id: String(f[0]), num: f[1], texto: String(f[2]), autor: String(f[3]), fecha: fecha_(f[4]), orden: Number(f[6]) || 0 };
-    }),
-    pendientes: filas_('Pendientes').filter(function (f) { return f[6] !== 'Archivado'; }).map(function (f) {
+    }); },
+  pendientes: function () { return filas_('Pendientes').filter(function (f) { return f[6] !== 'Archivado'; }).map(function (f) {
       return {
         id: String(f[0]), num: f[1], texto: String(f[2]), asignado: String(f[3]), autor: String(f[4]),
         fecha: fecha_(f[5]), hecho: f[6] === 'Hecho', hechoPor: String(f[7]), hechoFecha: fecha_(f[8]), para: dia_(f[9], 'yyyy-MM-dd'), prioridad: prioridad_(f[10]), orden: Number(f[11]) || 0
       };
-    }),
-    eventos: filas_('Eventos').filter(function (f) { return f[5] !== 'Archivado'; }).map(function (f) {
+    }); },
+  eventos: function () { return filas_('Eventos').filter(function (f) { return f[5] !== 'Archivado'; }).map(function (f) {
       return { id: String(f[0]), fecha: dia_(f[1], 'yyyy-MM-dd'), hora: dia_(f[2], 'HH:mm'), texto: String(f[3]), autor: String(f[4]), fin: dia_(f[6], 'HH:mm'), color: color_(f[7]) };
-    }),
-    ajustes: ajustes_(),
-    equipo: filas_('Usuarios').filter(function (f) { return f[2] !== 'ver'; }).map(function (f) { return String(f[1]); })
-  };
+    }); },
+  ajustes: ajustes_,
+  equipo: function () { return filas_('Usuarios').filter(function (f) { return f[2] !== 'ver'; }).map(function (f) { return String(f[1]); }); }
+};
+
+// Copia en memoria para responder rápido. Dura 20 segundos por si alguien edita la hoja a mano.
+function copia_() {
+  try { return JSON.parse(CacheService.getScriptCache().get('copia') || '{}'); } catch (e) { return {}; }
+}
+
+function guardarCopia_(c) {
+  try { CacheService.getScriptCache().put('copia', JSON.stringify(c), 20); }
+  catch (e) { CacheService.getScriptCache().remove('copia'); }
+}
+
+function vista_(c, yo) {
+  return { yo: { nombre: yo.nombre, rol: yo.rol }, notas: yo.rol === 'editor' ? c.notas : [], pendientes: c.pendientes, eventos: c.eventos, ajustes: c.ajustes, equipo: c.equipo };
+}
+
+function leer_(yo) {
+  const cache = CacheService.getScriptCache(), turno = cache.get('turno'), c = copia_();
+  const faltan = Object.keys(PARTES).filter(function (k) { return !c[k]; });
+  if (faltan.length) {
+    faltan.forEach(function (k) { c[k] = PARTES[k](); });
+    // Si alguien guardó algo mientras se leía, esta copia ya no vale para los demás.
+    if (cache.get('turno') === turno) guardarCopia_(c);
+  }
+  return vista_(c, yo);
+}
+
+function parteDe_(tipo) {
+  if (/^usuario/.test(tipo)) return 'equipo';
+  if (tipo === 'nota' || tipo === 'archivarNota' || tipo === 'acomodarNotas') return 'notas';
+  if (/evento/i.test(tipo)) return 'eventos';
+  return tipo === 'ajustes' ? 'ajustes' : 'pendientes';
 }
 
 // Todos los cambios pasan por aquí, uno a la vez, para que nadie pise a nadie.
@@ -265,7 +294,12 @@ function accion_(tipo, d, yo) {
       } else throw new Error('Acción desconocida.');
     }
     SpreadsheetApp.flush();
-    return leer_(yo);
+    const c = copia_();
+    delete c[parteDe_(tipo)];
+    Object.keys(PARTES).forEach(function (k) { if (!c[k]) c[k] = PARTES[k](); });
+    CacheService.getScriptCache().put('turno', Utilities.getUuid(), 21600);
+    guardarCopia_(c);
+    return vista_(c, yo);
   } finally {
     candado.releaseLock();
   }
